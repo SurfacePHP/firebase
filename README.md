@@ -1,0 +1,63 @@
+# SurfacePHP Firebase
+
+Android FCM for custom SurfacePHP mobile builds. This package is independent
+of the NSH `Push` API. No Surface Go or iOS support in this version.
+
+## Setup
+
+Register the Android application ID in Firebase. Keep `google-services.json`
+outside the application directory. Use the Firebase **client** configuration,
+never a service account key. Restrict the client API key in Google Cloud.
+
+```sh
+composer config repositories.firebase vcs https://github.com/SurfacePHP/firebase.git
+composer require surfacephp/firebase:dev-main
+export SURFACE_ANDROID_APP_ID=dev.example.app
+php vendor/bin/firebase-config /outside/project/google-services.json "$SURFACE_ANDROID_APP_ID"
+surface check . --platform android
+surface build . ../app.apk --platform android
+```
+
+Requires read access to the private repository, PHP 8.4 with ZIP on the build
+host, SurfacePHP 0.5.0+, Gradle 8.14.5 and JDK 17 or 21. The CLI generates a
+resource AAR in the installed package. Run it after each clean install and
+whenever the app ID or Firebase project changes. Never share the generated
+vendor directory between app builds.
+
+## Registration
+
+```php
+use Surface\Firebase\Firebase;
+
+Firebase::requestPermission()->then(function (bool $allowed) use ($saveToken, $failed) {
+    if ($allowed) {
+        Firebase::register()->then($saveToken, $failed);
+    }
+}, $failed);
+```
+
+Use closures for `$saveToken` and `$failed`. Ask after explaining notifications
+to the user. OS permission and FCM registration are separate. Auto-init starts
+disabled; successful registration enables refresh. Send the token to your
+authenticated backend over HTTPS. Never log it. On logout, remove the backend
+association and call `Firebase::unregister()` to disable refresh, clear events
+and delete the token. Retry failed cleanup.
+
+## Events
+
+Call `Firebase::nextEvent()->then($handle, $failed)` on resume and periodically
+while active. Consume until the callback receives `null`.
+
+* `message`: `sentAt` in milliseconds, `data`, optional `id`, `title` and `body`.
+* `tokenChanged`: call `register()` again and update your backend.
+* `messagesDeleted`: refresh state from your server.
+
+The service queues the latest 32 events in app-private preferences. Avoid
+sensitive payloads. Android handles background notification messages through
+the system tray; notification taps are not forwarded. Use data-only messages
+for queue delivery, subject to Android background restrictions. Foreground
+events do not automatically display a banner.
+
+Run `bash tests/config.sh` and `php tests/contract.php /path/to/surface/autoload.php`.
+For a live test, use a device with Google Play services, register, send a test
+notification from Firebase Console and compare foreground and background behavior.

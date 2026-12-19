@@ -1,0 +1,45 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Generate Android resources without copying the Firebase project file into the APK.
+$target = dirname(__DIR__) . '/firebase-config.aar';
+if (is_file($target) && !unlink($target)) {
+    throw new RuntimeException('Cannot remove stale Firebase configuration');
+}
+if ($argc !== 3 || !is_file($argv[1]) || !class_exists(ZipArchive::class)) {
+    fwrite(STDERR, "Usage: firebase-config /path/to/google-services.json com.example.app (requires PHP zip)\n");
+    exit(1);
+}
+$config = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR);
+$project = $config['project_info'] ?? [];
+$client = array_find($config['client'] ?? [], static fn($entry) =>
+    ($entry['client_info']['android_client_info']['package_name'] ?? null) === $argv[2]);
+if (!$client) {
+    throw new RuntimeException('Android package missing from Firebase configuration');
+}
+$resources = [
+    'google_app_id' => $client['client_info']['mobilesdk_app_id'] ?? '',
+    'google_api_key' => $client['api_key'][0]['current_key'] ?? '',
+    'gcm_defaultSenderId' => $project['project_number'] ?? '',
+    'project_id' => $project['project_id'] ?? '',
+];
+$xml = "<resources>\n";
+$symbols = '';
+foreach ($resources as $name => $value) {
+    if (!is_string($value) || !preg_match('/\A[A-Za-z0-9:._-]+\z/', $value)) {
+        throw new RuntimeException("Invalid Firebase field: $name");
+    }
+    $xml .= "<string name=\"$name\" translatable=\"false\">$value</string>\n";
+    $symbols .= "int string $name 0x0\n";
+}
+$zip = new ZipArchive();
+if ($zip->open($target, ZipArchive::CREATE | ZipArchive::EXCL) !== true
+    || !$zip->addFile(__DIR__ . '/../AndroidManifest.xml', 'AndroidManifest.xml')
+    || !$zip->addFromString('res/values/firebase.xml', $xml . "</resources>\n")
+    || !$zip->addFromString('R.txt', $symbols)
+    || !$zip->close()) {
+    throw new RuntimeException('Cannot write Firebase Android resources');
+}
+echo "Generated Firebase resources for $argv[2]\n";

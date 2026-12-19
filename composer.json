@@ -1,0 +1,20 @@
+{
+    "name": "surfacephp/firebase",
+    "description": "Firebase Cloud Messaging for SurfacePHP on Android",
+    "license": "MIT",
+    "require": {"php": "^8.4", "surfacephp/surface": ">=0.5.0 <2.0"},
+    "autoload": {"psr-4": {"Surface\\Firebase\\": "src/"}},
+    "bin": ["bin/firebase-config"],
+    "extra": {
+        "surfacephp": {
+            "plugin": "firebase",
+            "android": {
+                "class": "dev.surfacephp.plugins.firebase.Firebase",
+                "sources": "android",
+                "permissions": ["android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS"],
+                "maven": ["com.google.firebase:firebase-messaging:25.0.1"],
+                "libraries": ["firebase-config.aar"]
+            }
+        }
+    }
+}
