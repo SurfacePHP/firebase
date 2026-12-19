@@ -1,7 +1,7 @@
 # SurfacePHP Firebase
 
 Android FCM for custom SurfacePHP mobile builds. This package is independent
-of the NSH `Push` API. No Surface Go or iOS support in this version.
+of the NSH `Push` API. No Surface Go support in this version.
 
 ## Setup
 
@@ -61,3 +61,8 @@ events do not automatically display a banner.
 Run `bash tests/config.sh` and `php tests/contract.php /path/to/surface/autoload.php`.
 For a live test, use a device with Google Play services, register, send a test
 notification from Firebase Console and compare foreground and background behavior.
+
+
+## Additional platforms
+
+iOS: use the platform-bridges SDK. Build `ios/Bridge.swift` in a Swift 5 iOS dynamic framework target named `SurfaceFirebase`. Link FirebaseCore and FirebaseMessaging (Firebase iOS SDK 11). Include the matching GoogleService-Info.plist in the main app. Sign with Push Notifications and aps-environment. Only APNs delegate deliveries are queued; notification taps are not included. sentAt falls back to receipt time. Call register after permission and on subsequent launches. Embed and sign the framework and dependencies under Frameworks before signing the app. Device testing required.
