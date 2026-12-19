@@ -66,3 +66,8 @@ notification from Firebase Console and compare foreground and background behavio
 ## Additional platforms
 
 iOS: use the platform-bridges SDK. Build `ios/Bridge.swift` in a Swift 5 iOS dynamic framework target named `SurfaceFirebase`. Link FirebaseCore and FirebaseMessaging (Firebase iOS SDK 11). Include the matching GoogleService-Info.plist in the main app. Sign with Push Notifications and aps-environment. Only APNs delegate deliveries are queued; notification taps are not included. sentAt falls back to receipt time. Call register after permission and on subsequent launches. Embed and sign the framework and dependencies under Frameworks before signing the app. Device testing required.
+
+
+## macOS desktop
+
+Build `bash native/macos/build.sh /absolute/path/libsurface_plugin_firebase.dylib` for macOS 13+. Build the shared ios/Bridge.swift as a macOS SurfaceFirebase framework with FirebaseCore and FirebaseMessaging. Embed the framework and GoogleService-Info.plist in the signed app, with the com.apple.developer.aps-environment entitlement. Requires the NSH standalone app delegate and SDK feat/platform-bridges. Register on each launch after consent; only running-app delegate deliveries after registration are queued. Existing APNs delegate implementations are not replaced.

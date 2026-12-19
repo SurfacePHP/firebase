@@ -1,6 +1,10 @@
 import FirebaseCore
 import FirebaseMessaging
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 import UserNotifications
 
 @objc(SurfaceFirebaseBridge)
@@ -108,7 +112,11 @@ public final class FirebaseBridge: NSObject, MessagingDelegate {
             }
             s.pending = done
             let generation = s.generation
+            #if os(macOS)
+            NSApplication.shared.registerForRemoteNotifications()
+            #else
             UIApplication.shared.registerForRemoteNotifications()
+            #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
                 if s.generation == generation { s.finish(nil) }
             }
