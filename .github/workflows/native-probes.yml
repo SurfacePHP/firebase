@@ -1,0 +1,34 @@
+name: Native probes
+on:
+  push:
+    branches: [ci/native-probes]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile iOS simulator bridge
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/SurfacePHP/surface/b95e90feea5231a74df8a94d0e1d9e53c7f73100/platform/apple/plugins/SurfaceApplePlugin.h -o "$RUNNER_TEMP/SurfaceApplePlugin.h"
+          xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -fblocks -I"$RUNNER_TEMP" -c native/apple-mobile/Plugin.m -o "$RUNNER_TEMP/ios.o"
+      - name: Link and load macOS plugin
+        if: always() && runner.os == 'macOS'
+        run: |
+          bash native/macos/build.sh "$RUNNER_TEMP/plugin.dylib"
+          python3 - <<'PY'
+          import ctypes as c, os
+          lib=c.CDLL(os.environ['RUNNER_TEMP']+'/plugin.dylib')
+          assert lib.surface_plugin_abi_version()==1
+          lib.surface_plugin_id.restype=c.c_char_p
+          assert lib.surface_plugin_id().decode()=="firebase"
+          PY
