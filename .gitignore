@@ -2,3 +2,5 @@
 /google-services.json
 /vendor/
 /composer.lock
+/target/
+/.phpunit.cache/

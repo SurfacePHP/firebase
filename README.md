@@ -1,4 +1,14 @@
-# SurfacePHP Firebase
+<p align="center">
+  <a href="https://github.com/SurfacePHP/surface"><img src="docs/banner.svg" alt="SurfacePHP Firebase" width="100%"></a>
+</p>
+
+<p align="center"><strong>Firebase Cloud Messaging for SurfacePHP on Android and iOS</strong></p>
+
+<p align="center">
+  <a href="https://packagist.org/packages/surfacephp/firebase"><img alt="Packagist downloads" src="https://img.shields.io/packagist/dt/surfacephp/firebase?style=flat-square&amp;logo=packagist"></a>
+</p>
+
+<p align="center"><a href="LICENSE">MIT</a> · <a href="https://opencollective.com/surfacephp">Sponsor SurfacePHP</a></p>
 
 Android FCM for custom SurfacePHP mobile builds. This package is independent
 of the NSH `Push` API. No Surface Go support in this version.
@@ -10,15 +20,14 @@ outside the application directory. Use the Firebase **client** configuration,
 never a service account key. Restrict the client API key in Google Cloud.
 
 ```sh
-composer config repositories.firebase vcs https://github.com/SurfacePHP/firebase.git
-composer require surfacephp/firebase:dev-main
+composer require surfacephp/firebase
 export SURFACE_ANDROID_APP_ID=dev.example.app
 php vendor/bin/firebase-config /outside/project/google-services.json "$SURFACE_ANDROID_APP_ID"
 surface check . --platform android
 surface build . ../app.apk --platform android
 ```
 
-Requires read access to the private repository, PHP 8.4 with ZIP on the build
+Requires PHP 8.4 with ZIP on the build
 host, SurfacePHP 0.5.0+, Gradle 8.14.5 and JDK 17 or 21. The CLI generates a
 resource AAR in the installed package. Run it after each clean install and
 whenever the app ID or Firebase project changes. Never share the generated
