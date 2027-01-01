@@ -62,6 +62,10 @@ public final class Messages extends FirebaseMessagingService {
     }
 
     @Override public void onMessageReceived(RemoteMessage message) {
+        received(this, message);
+    }
+
+    static void received(Context context, RemoteMessage message) {
         try {
             JSONObject event = new JSONObject().put("type", "message")
                     .put("id", message.getMessageId())
@@ -71,9 +75,10 @@ public final class Messages extends FirebaseMessagingService {
             if (notification != null) {
                 event.put("title", notification.getTitle()).put("body", notification.getBody());
             }
-            enqueue(this, event);
+            enqueue(context, event);
         } catch (JSONException invalid) {
-            signal("messagesDeleted");
+            try { enqueue(context, new JSONObject().put("type", "messagesDeleted")); }
+            catch (JSONException impossible) { throw new AssertionError(impossible); }
         }
     }
 }

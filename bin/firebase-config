@@ -3,8 +3,27 @@
 
 declare(strict_types=1);
 
-// Generate Android resources without copying the Firebase project file into the APK.
-$target = dirname(__DIR__) . '/firebase-config.aar';
+// In a managed project, vendor is read-only between Composer transactions.
+// Preserve the previous destination for ordinary Composer installs.
+$directory = dirname(__DIR__);
+$project = dirname($directory, 3);
+if ($directory === $project . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'surfacephp'
+        . DIRECTORY_SEPARATOR . 'firebase' && is_file("$project/.surface/local/state.json")) {
+    if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/D', $argv[2] ?? '')) {
+        throw new RuntimeException('Provide an Android application ID');
+    }
+    $directory = $project;
+    foreach (['.surface', 'android', $argv[2], 'firebase'] as $part) {
+        $directory .= DIRECTORY_SEPARATOR . $part;
+        if (is_link($directory) || (!is_dir($directory) && !mkdir($directory, 0700))) {
+            throw new RuntimeException('Expected a private Android resource directory');
+        }
+    }
+}
+$target = "$directory/firebase-config.aar";
+if (is_link($target)) {
+    throw new RuntimeException('Refusing to replace a symbolic link');
+}
 if (is_file($target) && !unlink($target)) {
     throw new RuntimeException('Cannot remove stale Firebase configuration');
 }

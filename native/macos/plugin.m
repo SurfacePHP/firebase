@@ -3,7 +3,14 @@
 #include "abi.h"
 #include "requests.h"
 typedef void (^SurfaceCompletion)(id,NSString *);
-static void invoke(NSString *,NSDictionary *,SurfaceCompletion);
+static BOOL installCallbacks(void);
+#define SurfacePendingOperation SurfaceFirebaseOperation
+#include "../apple-operation.h"
+#include "../apple-firebase.h"
+__attribute__((visibility("default"))) void surface_plugin_shutdown(void) {
+    if (NSThread.isMainThread) [SurfaceFirebaseOperation stopAll:nil];
+    else dispatch_async(dispatch_get_main_queue(), ^{ [SurfaceFirebaseOperation stopAll:nil]; });
+}
 static NSDictionary *dispatch(NSString *op, NSDictionary *args) {
     return submit(op, args, ^(NSString *token) {
         invoke(op,args,^(id value,NSString *reason) {
@@ -12,31 +19,19 @@ static NSDictionary *dispatch(NSString *op, NSDictionary *args) {
     });
 }
 #import <objc/runtime.h>
-@protocol Bridge <NSObject>
-+ (void)call:(NSString *)op args:(NSDictionary *)args done:(SurfaceCompletion)done;
-+ (void)event:(NSInteger)kind value:(id)value;
-@end
-static Class<Bridge> bridge(void) {
-    NSURL *path = [NSBundle.mainBundle.privateFrameworksURL URLByAppendingPathComponent:@"SurfaceFirebase.framework"];
-    NSBundle *bundle = [NSBundle bundleWithURL:path];
-    return [bundle load] ? (Class<Bridge>)[bundle classNamed:@"SurfaceFirebaseBridge"] : Nil;
-}
-
-
 static void registered(id receiver, SEL sel, NSApplication *app, NSData *token) {
-    [bridge() event:1 value:token];
+    remoteEvent(1, token);
 }
 static void failed(id receiver, SEL sel, NSApplication *app, NSError *error) {
-    [bridge() event:2 value:nil];
+    remoteEvent(2, nil);
 }
 static void received(id receiver, SEL sel, NSApplication *app, NSDictionary *payload) {
-    if ([NSUserDefaults.standardUserDefaults boolForKey:@"dev.surfacephp.fcm"])
-        [bridge() event:3 value:payload];
+    remoteEvent(3, payload);
 }
 
 // Only supply optional selectors that the NSH host does not implement.
 static BOOL installCallbacks(void) {
-    Class cls = NSApp.delegate.class;
+    Class cls = [NSApp.delegate class];
     if (!cls || cls != NSClassFromString(@"NshAppDelegate")) return NO;
     SEL selectors[] = {@selector(application:didRegisterForRemoteNotificationsWithDeviceToken:),
         @selector(application:didFailToRegisterForRemoteNotificationsWithError:),
@@ -51,11 +46,4 @@ static BOOL installCallbacks(void) {
             !class_addMethod(cls,selectors[i],callbacks[i],"v@:@@")) return NO;
     }
     return YES;
-}
-static void invoke(NSString *op, NSDictionary *args, SurfaceCompletion done) {
-    Class<Bridge> handler = bridge();
-    if (![handler respondsToSelector:@selector(call:args:done:)] ||
-        ![handler respondsToSelector:@selector(event:value:)]) { done(nil, @"missing_framework"); return; }
-    if ([op isEqual:@"register"] && !installCallbacks()) { done(nil, @"delegate_unavailable"); return; }
-    [handler call:op args:args done:done];
 }

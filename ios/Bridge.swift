@@ -25,6 +25,7 @@ public final class FirebaseBridge: NSObject, MessagingDelegate {
                   options.bundleID == Bundle.main.bundleIdentifier else { return false }
             FirebaseApp.configure(options: options)
         }
+        guard FirebaseApp.app()?.options.bundleID == Bundle.main.bundleIdentifier else { return false }
         Messaging.messaging().delegate = self
         return true
     }
@@ -45,11 +46,22 @@ public final class FirebaseBridge: NSObject, MessagingDelegate {
         guard let callback = pending else { return }
         pending = nil
         fetching = false
-        if token != nil {
+        if let token, (1...8192).contains(token.utf8.count), token.utf8.allSatisfy({ (33...126).contains($0) }) {
             store.set(true, forKey: key)
             Messaging.messaging().isAutoInitEnabled = true
+            callback(token, nil)
+        } else {
+            callback(nil, "registration_failed")
         }
-        callback(token, token == nil ? "registration_failed" : nil)
+    }
+
+    // Invoked on the main queue by the host on timeout and termination.
+    @objc public static func stopPending() {
+        let s = shared
+        s.generation &+= 1
+        s.fetching = false
+        s.pending = nil
+        s.deleting = false
     }
 
     @objc(event:value:)
@@ -68,8 +80,8 @@ public final class FirebaseBridge: NSObject, MessagingDelegate {
             s.enqueue(item)
             return
         }
-        guard s.pending != nil, !s.fetching else { return }
-        guard kind == 1, let token = value as? Data else { s.finish(nil); return }
+        guard kind == 1 || kind == 2, s.pending != nil, !s.fetching else { return }
+        guard kind == 1, let token = value as? Data, !token.isEmpty else { s.finish(nil); return }
         s.fetching = true
         let generation = s.generation
         Messaging.messaging().apnsToken = token
@@ -89,37 +101,41 @@ public final class FirebaseBridge: NSObject, MessagingDelegate {
                 granted, error in done(granted, error == nil ? nil : "permission_request_failed")
             }
         case "nextEvent":
+            guard s.store.bool(forKey: s.key) else {
+                s.store.removeObject(forKey: s.queue)
+                done(NSNull(), nil); return
+            }
             var events = s.store.array(forKey: s.queue) ?? []
             let first = events.first
             if first != nil { events.removeFirst(); s.store.set(events, forKey: s.queue) }
             done(first ?? NSNull(), nil)
         case "register", "unregister":
             guard s.pending == nil, !s.deleting else { done(nil, "busy"); return }
-            guard s.configure() else { done(nil, "missing_config"); return }
-            s.generation += 1
             if op == "unregister" {
-                s.deleting = true
                 s.store.removeObject(forKey: s.key)
                 s.store.removeObject(forKey: s.queue)
+            }
+            guard s.configure() else { done(nil, "missing_config"); return }
+            s.generation &+= 1
+            let generation = s.generation
+            if op == "unregister" {
+                s.deleting = true
                 Messaging.messaging().isAutoInitEnabled = false
                 Messaging.messaging().deleteToken { error in
                     DispatchQueue.main.async {
+                        guard s.deleting, s.generation == generation else { return }
                         s.deleting = false
-                        done(error == nil, error == nil ? nil : "unregister_failed")
+                        done(error == nil, error == nil ? nil : "unregistration_failed")
                     }
                 }
                 return
             }
             s.pending = done
-            let generation = s.generation
             #if os(macOS)
             NSApplication.shared.registerForRemoteNotifications()
             #else
             UIApplication.shared.registerForRemoteNotifications()
             #endif
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
-                if s.generation == generation { s.finish(nil) }
-            }
         default: done(nil, "unknown_operation")
         }
     }

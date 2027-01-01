@@ -1,23 +1,14 @@
 #import "SurfaceApplePlugin.h"
-@protocol Bridge <NSObject>
-+ (void)call:(NSString *)op args:(NSDictionary *)args done:(SurfaceCompletion)done;
-+ (void)event:(NSInteger)kind value:(id)value;
-@end
-static Class<Bridge> bridge(void) {
-    NSURL *path = [NSBundle.mainBundle.privateFrameworksURL URLByAppendingPathComponent:@"SurfaceFirebase.framework"];
-    NSBundle *bundle = [NSBundle bundleWithURL:path];
-    return [bundle load] ? (Class<Bridge>)[bundle classNamed:@"SurfaceFirebaseBridge"] : Nil;
-}
+#define SurfacePendingOperation SurfaceFirebaseOperation
+#include "../apple-operation.h"
+#include "../apple-firebase.h"
 
 void surface_firebase_event(int kind, const void *data, size_t length) {
-    if (![NSUserDefaults.standardUserDefaults boolForKey:@"dev.surfacephp.fcm"] && kind == 3) return;
-    id value = kind == 1 ? [NSData dataWithBytes:data length:length] : (__bridge id)data;
-    Class<Bridge> handler = bridge();
-    if ([handler respondsToSelector:@selector(event:value:)]) [handler event:kind value:value];
+    if (kind == 1 && data && length) remoteEvent(1, [NSData dataWithBytes:data length:length]);
+    else if (kind == 2) remoteEvent(2, nil);
+    else if (kind == 3 && data) remoteEvent(3, (__bridge id)data);
 }
 
 SURFACE_APPLE_PLUGIN(firebase, ^(NSString *op, NSDictionary *args, SurfaceCompletion done) {
-    Class<Bridge> handler = bridge();
-    if (![handler respondsToSelector:@selector(call:args:done:)]) { done(nil, @"missing_framework"); return; }
-    [handler call:op args:args done:done];
+    invoke(op, args, done);
 })

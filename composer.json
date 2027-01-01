@@ -9,12 +9,14 @@
     "extra": {
         "surfacephp": {
             "plugin": "firebase",
+            "desktopPlatforms": ["macos"],
             "android": {
                 "class": "dev.surfacephp.plugins.firebase.Firebase",
                 "sources": "android",
                 "permissions": ["android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS"],
                 "maven": ["com.google.firebase:firebase-messaging:25.0.1"],
-                "libraries": ["firebase-config.aar"]
+                "libraries": ["firebase-config.aar"],
+                "generatedLibraries": ["firebase-config.aar"]
             }
         }
     }
